@@ -42,7 +42,9 @@ class SonnenOperatingModeSelect(SonnenEntity, SelectEntity):
         if optimistic_option is not None:
             return optimistic_option
 
-        mode = OPERATING_MODES.get(str(self.coordinator.data["status"].get("OperatingMode")))
+        mode = OPERATING_MODES.get(
+            str(self.coordinator.data["status"].get("OperatingMode"))
+        )
         return mode if mode in SELECTABLE_MODES else None
 
     async def async_select_option(self, option: str) -> None:

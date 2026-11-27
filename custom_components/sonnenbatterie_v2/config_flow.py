@@ -23,7 +23,6 @@ from homeassistant.helpers.selector import (
 from .api import (
     SonnenApiError,
     SonnenAuthError,
-    SonnenConnectionError,
     SonnenForbiddenError,
     SonnenV2Api,
 )
@@ -159,7 +158,9 @@ class SonnenConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             if not (errors := await self._async_validate({**entry.data, **user_input})):
-                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=user_input
+                )
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema({vol.Required(CONF_TOKEN): _TOKEN_SELECTOR}),

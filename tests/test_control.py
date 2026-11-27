@@ -1,4 +1,5 @@
 """Tests for the control entities (select, numbers, buttons)."""
+
 from __future__ import annotations
 
 import pytest
@@ -118,7 +119,10 @@ async def test_operating_mode(
         "manual",
     ]
     await hass.services.async_call(
-        "select", "select_option", {"entity_id": MODE, "option": "manual"}, blocking=True
+        "select",
+        "select_option",
+        {"entity_id": MODE, "option": "manual"},
+        blocking=True,
     )
     assert _writes(battery) == [("PUT", "configurations", {"EM_OperatingMode": "1"})]
 

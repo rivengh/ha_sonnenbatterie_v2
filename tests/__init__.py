@@ -32,7 +32,9 @@ def api_url(path: str, host: str = HOST) -> str:
 
 def load_responses() -> dict[str, Any]:
     """Real API responses of a 3-module sonnenBatterie (firmware 1.40.5)."""
-    return json.loads((Path(__file__).parent / "fixtures" / "responses.json").read_text())
+    return json.loads(
+        (Path(__file__).parent / "fixtures" / "responses.json").read_text()
+    )
 
 
 def mock_battery(

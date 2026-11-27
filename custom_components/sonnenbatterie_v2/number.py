@@ -16,8 +16,9 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .coordinator import SonnenConfigEntry
 from .const import CONF_EM_USOC
-from .coordinator import SonnenConfigEntry, DataUpdateCoordinator
+
 from .entity import SonnenEntity
 
 _DEFAULT_MAX_POWER = 5000

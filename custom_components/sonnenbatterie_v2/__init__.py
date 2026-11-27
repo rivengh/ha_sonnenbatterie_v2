@@ -22,12 +22,21 @@ from .const import (
     CONF_EXPOSE_POWERMETER_SENSORS,
 )
 from .coordinator import (
-    SonnenConfigEntry,
+    SonnenConfigEntry,  # noqa: F401
     SonnenRuntimeData,
     SonnenCoordinator,
     SonnenDiagnosticCoordinator,
     SonnenConfigurationCoordinator,
 )
+
+
+__all__ = [
+    "SonnenConfigEntry",
+    "SonnenRuntimeData",
+    "SonnenCoordinator",
+    "SonnenDiagnosticCoordinator",
+    "SonnenConfigurationCoordinator",
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

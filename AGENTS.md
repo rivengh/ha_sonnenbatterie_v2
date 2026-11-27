@@ -21,8 +21,17 @@ pytest tests/ -v                      # Run tests
 ## Development Commands
 
 Full test workflow:
+
 1. `pip install -r requirements_test.txt`
-2. `pytest tests/ -v`
+2. `pytest tests/ -v`          # Run pytest
+3. `ruff check .`              # Lint
+4. `ruff format .`             # Format code
+
+Quick linting:
+
+- `ruff check .`               # Run linter
+- `ruff format --check .`      # Check formatting
+- `ruff format .`              # Auto-fix formatting
 
 ## Architecture & Key Entry Points
 
@@ -73,6 +82,7 @@ Defined in `custom_components/sonnenbatterie_v2/config_flow.py`:
 | `CONF_EXPOSE_POWERMETER_SENSORS` | false | Enable/disable power meter entities |
 
 Constants in `custom_components/sonnenbatterie_v2/const.py`:
+
 - `DEFAULT_SCAN_INTERVAL`: 30
 - `DEFAULT_DIAGNOSTIC_SCAN_INTERVAL`: 300
 - `DEFAULT_CONFIGURATION_SCAN_INTERVAL`: 3600
@@ -106,6 +116,7 @@ Constants in `custom_components/sonnenbatterie_v2/const.py`:
 ### Write Operation Error Handling
 
 Write operations (`set_configuration`, `set_setpoint`) catch API errors and convert them to `HomeAssistantError` with translation keys:
+
 - `write_denied`: for auth failures
 - `write_failed`: for other API errors (includes error message in placeholder)
 
@@ -117,7 +128,7 @@ Write operations (`set_configuration`, `set_setpoint`) catch API errors and conv
 
 Three GitHub Actions workflows run automatically on push/PR:
 
-- `tests.yaml`: Runs pytest
+- `tests.yaml`: Runs pytest, Ruff linting and formatting checks
 - `hacs.yaml`: Validates with HACS (also runs nightly at 4am UTC)
 - `hassfest.yaml`: Validates with Home Assistant's hassfest
 
@@ -162,7 +173,12 @@ tests/
 ├── test_config_flow.py  # Config flow validation
 └── test_control.py      # Write operations
 
-AGENTS.md                # Agent instructions and development guide (update this file for docs)
+.github/workflows/       # GitHub Actions workflows (tests, HACS, hassfest)
+AGENTS.md                # Agent instructions and development guide
+hacs.json                # HACS manifest
+pytest.ini               # Pytest configuration
+pyproject.toml           # Ruff configuration (linting/formatting)
+requirements_test.txt    # Test dependencies (pytest-homeassistant-custom-component, ruff)
 ```
 
 ## AGENTS.md Maintenance
@@ -181,6 +197,7 @@ From `custom_components/sonnenbatterie_v2/const.py`:
 - `CONF_EXPOSE_POWERMETER_SENSORS`: Enable/disable power meter sensors
 
 From `custom_components/sonnenbatterie_v2/manifest.json`:
+
 - Current version: **0.5.1**
 - Owner: `@rivengh`
 - Dependencies: none (pure HA integration)
@@ -190,6 +207,7 @@ From `custom_components/sonnenbatterie_v2/manifest.json`:
 From `custom_components/sonnenbatterie_v2/const.py`:
 
 API value → HA option name:
+
 - `1` → `manual`
 - `2` → `self_consumption`
 - `4` → `testing` (installer mode, selectable only in dashboard)
@@ -211,6 +229,7 @@ Selectable modes from HA: `self_consumption`, `automatic_optimization`, `time_of
 ### Coordinator Initialization in Tests
 
 When testing coordinator behavior directly, ensure proper initialization order:
+
 ```python
 # Correct pattern
 configuration_coordinator = SonnenConfigurationCoordinator(...)

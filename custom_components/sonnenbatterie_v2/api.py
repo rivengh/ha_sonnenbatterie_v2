@@ -63,7 +63,9 @@ class SonnenV2Api:
                     return await resp.json()
                 return (await resp.text()).strip()
         except aiohttp.ClientResponseError as err:
-            raise SonnenApiError(f"HTTP {err.status} for {path}: {err.message}") from err
+            raise SonnenApiError(
+                f"HTTP {err.status} for {path}: {err.message}"
+            ) from err
         except (TimeoutError, aiohttp.ClientError) as err:
             raise SonnenConnectionError(f"Cannot connect to {url}: {err}") from err
 

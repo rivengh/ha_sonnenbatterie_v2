@@ -1,4 +1,5 @@
 """Tests for the config flow (setup, reconfigure, reauth)."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -51,13 +52,17 @@ async def test_user_flow_errors(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], ENTRY_DATA)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], ENTRY_DATA
+    )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
 
     # The form can be submitted again once the battery answers.
     mock_battery(aioclient_mock)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], ENTRY_DATA)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], ENTRY_DATA
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
@@ -67,13 +72,17 @@ async def test_user_flow_already_configured(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], ENTRY_DATA)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], ENTRY_DATA
+    )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
 
 
 async def test_reconfigure_new_host(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
 ) -> None:
     new_host = "192.168.178.49"
     mock_battery(aioclient_mock, host=new_host)

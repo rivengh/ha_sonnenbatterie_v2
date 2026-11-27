@@ -28,9 +28,10 @@ from homeassistant.helpers.typing import StateType
 
 from . import SonnenConfigEntry
 from .const import CONF_EXPOSE_POWERMETER_SENSORS, OPERATING_MODES
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,  # noqa: F401
+)
 
-from .coordinator import SonnenCoordinator
 from .entity import SonnenEntity
 
 
@@ -502,7 +503,10 @@ def _meter_descriptions(
                     suggested_display_precision=2,
                     entity_category=EntityCategory.DIAGNOSTIC,
                     entity_registry_enabled_default=False,
-                    value_fn=lambda d, field=field: _round(
+                    value_fn=lambda d,
+                    deviceid=deviceid,
+                    channel=channel,
+                    field=field: _round(
                         _pm_value(d, deviceid, channel, field), ndigits=2
                     ),
                 )
@@ -519,9 +523,10 @@ def _meter_descriptions(
                     suggested_display_precision=3,
                     entity_category=EntityCategory.DIAGNOSTIC,
                     entity_registry_enabled_default=False,
-                    value_fn=lambda d, field=field: _pm_value(
-                        d, deviceid, channel, field
-                    ),
+                    value_fn=lambda d,
+                    deviceid=deviceid,
+                    channel=channel,
+                    field=field: _pm_value(d, deviceid, channel, field),
                 )
             )
     return descriptions
