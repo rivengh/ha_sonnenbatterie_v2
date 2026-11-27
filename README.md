@@ -18,7 +18,7 @@ The integration supports:
 
 ## ✅ Requirements
 
-- Home Assistant **2025.5.0** or newer
+- Home Assistant **2026.1** or newer (latest stable releases)
 - A sonnenBatterie reachable on your LAN with the **local API read access** enabled
 - An **Auth-Token** (Battery Dashboard → *Software Integration*)
 - For control features: **write access** enabled on the battery
@@ -41,6 +41,21 @@ The button above pre-fills this repository in HACS — then just **Download** an
 
 Copy `custom_components/sonnenbatterie_v2/` into your `<config>/custom_components/`
 folder and restart Home Assistant.
+
+## 🛠️ Development
+
+**Development environment:**
+
+```bash
+cd /path/to/ha_sonnenbatterie_v2
+source .venv/bin/activate
+pip install -r requirements_test.txt  # pytest, ruff
+pytest tests/ -v                       # Run tests
+ruff check .                           # Lint
+ruff format .                          # Format code
+```
+
+The repository includes Ruff for linting/formatting checks in CI. See [`AGENTS.md`](./AGENTS.md) for development instructions.
 
 ## ⚙️ Setup
 
