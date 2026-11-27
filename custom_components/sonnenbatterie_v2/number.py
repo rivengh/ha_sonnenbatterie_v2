@@ -17,13 +17,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_EM_USOC
-from .coordinator import SonnenConfigEntry
+from .coordinator import SonnenConfigEntry, DataUpdateCoordinator
 from .entity import SonnenEntity
 
 _DEFAULT_MAX_POWER = 5000
 
 
-def _to_int(value: Any) -> int | None:
+def _safe_int(value: Any) -> int | None:
+    """Safely convert a value to integer, return None on failure."""
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -117,13 +118,14 @@ class SonnenSetpointNumber(SonnenEntity, RestoreNumber):
 
     @property
     def native_max_value(self) -> float:
-        return self.coordinator.inverter_max_power or _DEFAULT_MAX_POWER
+        # Get inverter max power from configuration coordinator's data
+        cfg = self.coordinator.data.get("configurations", {}) or {}
+        inv_max_power = cfg.get("IC_InverterMaxPower_w")
+        return _safe_int(inv_max_power) or _DEFAULT_MAX_POWER
 
     @property
     def native_value(self) -> float:
-        return self.coordinator.setpoints[
-            self.entity_description.direction
-        ]
+        return self.coordinator.setpoints[self.entity_description.direction]
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_setpoint(
@@ -140,7 +142,7 @@ class SonnenReserveNumber(SonnenEntity, NumberEntity):
         if optimistic_value is not None:
             return optimistic_value
 
-        return _to_int(self.coordinator.data["status"].get("BackupBuffer"))
+        return _safe_int(self.coordinator.data["status"].get("BackupBuffer"))
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_configuration(CONF_EM_USOC, int(value))

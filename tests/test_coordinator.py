@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-import pytest
+import pytest, asyncio
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -34,7 +34,7 @@ def test_auth_error_within_grace_period_is_update_failed(hass, entry, monkeypatc
     coordinator._auth_error_since = 99
 
     with pytest.raises(UpdateFailed):
-        coordinator._raise_api_error(SonnenAuthError("unauthorized"))
+        asyncio.run(coordinator_module._raise_api_error(SonnenAuthError("unauthorized"), 99))
 
 
 def test_auth_error_after_grace_period_requires_reauth(hass, entry, monkeypatch):
@@ -44,7 +44,7 @@ def test_auth_error_after_grace_period_requires_reauth(hass, entry, monkeypatch)
     coordinator._auth_error_since = 100
 
     with pytest.raises(ConfigEntryAuthFailed):
-        coordinator._raise_api_error(SonnenAuthError("unauthorized"))
+        asyncio.run(coordinator_module._raise_api_error(SonnenAuthError("unauthorized"), 100))
 
 
 async def test_partial_diagnostic_success_does_not_reset_auth_grace_period(

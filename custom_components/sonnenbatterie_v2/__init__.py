@@ -19,6 +19,7 @@ from .const import (
     DEFAULT_DIAGNOSTIC_SCAN_INTERVAL,
     DEFAULT_CONFIGURATION_SCAN_INTERVAL,
     PLATFORMS,
+    CONF_EXPOSE_POWERMETER_SENSORS,
 )
 from .coordinator import (
     SonnenConfigEntry,
@@ -29,7 +30,7 @@ from .coordinator import (
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: SonnenConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up sonnenBatterie from a config entry."""
     api = SonnenV2Api(
         entry.data[CONF_HOST],
@@ -37,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SonnenConfigEntry) -> bo
         async_get_clientsession(hass),
     )
 
+    # Must initialize configuration coordinator first to read installed capacity
     configuration_coordinator = SonnenConfigurationCoordinator(
         hass,
         entry,
@@ -62,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SonnenConfigEntry) -> bo
         api,
         entry.data.get(CONF_DIAGNOSTIC_SCAN_INTERVAL, DEFAULT_DIAGNOSTIC_SCAN_INTERVAL),
         configuration_coordinator=configuration_coordinator,
+        expose_powermeter_sensors=entry.data.get(CONF_EXPOSE_POWERMETER_SENSORS, True),
     )
 
     await coordinator.async_config_entry_first_refresh()
@@ -77,6 +80,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SonnenConfigEntry) -> bo
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: SonnenConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry, including all forwarded platforms."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

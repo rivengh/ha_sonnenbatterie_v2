@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, NoReturn
 
@@ -27,7 +28,61 @@ from .const import (
     AUTH_ERROR_GRACE_PERIOD,
 )
 
-from dataclasses import dataclass
+
+async def _raise_api_error(
+    err: Exception,
+    auth_error_since: float | None = None,
+) -> NoReturn:
+    """Convert API exceptions into Home Assistant coordinator errors.
+
+    Args:
+        err: The caught exception
+        auth_error_since: Timestamp of last auth error (from instance attribute)
+
+    Raises:
+        UpdateFailed or ConfigEntryAuthFailed depending on error type
+    """
+    if isinstance(err, SonnenAuthError):
+        now = time.monotonic()
+        if auth_error_since is None:
+            auth_error_since = now
+        if now - auth_error_since < AUTH_ERROR_GRACE_PERIOD:
+            raise UpdateFailed("Temporary authentication failure") from err
+        raise ConfigEntryAuthFailed(str(err)) from err
+    if isinstance(err, SonnenApiError):
+        raise UpdateFailed(str(err)) from err
+    raise err
+
+
+async def _async_call_with_retry(
+    api_call: Callable[[], Awaitable[Any]],
+) -> Any:
+    """Retry an API call up to MAX_API_RETRIES times with exponential backoff."""
+    for attempt in range(MAX_API_RETRIES + 1):
+        try:
+            return await api_call()
+        except Exception:
+            if attempt == MAX_API_RETRIES:
+                raise
+            await asyncio.sleep(2**attempt)
+
+    raise RuntimeError("API retry loop exited unexpectedly")
+
+
+async def _write(call: Awaitable[Any]) -> None:
+    """Await a write call and turn API errors into user-facing HA errors."""
+    try:
+        await call
+    except SonnenAuthError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="write_denied"
+        ) from err
+    except SonnenApiError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="write_failed",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
 
 @dataclass
@@ -42,18 +97,18 @@ class SonnenRuntimeData:
 type SonnenConfigEntry = ConfigEntry[SonnenRuntimeData]
 
 
-class _SonnenBaseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Provide shared setup, device metadata, and error handling."""
+class SonnenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Poll frequently changing battery status data."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: SonnenConfigEntry,
+        entry: ConfigEntry[dict],
         api: SonnenV2Api,
         scan_interval: int,
         configuration_coordinator: SonnenConfigurationCoordinator | None = None,
     ) -> None:
-        """Initialize a coordinator for the configured polling interval."""
+        """Initialize the status coordinator."""
         super().__init__(
             hass,
             LOGGER,
@@ -61,16 +116,20 @@ class _SonnenBaseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             name=DOMAIN,
             update_interval=timedelta(seconds=scan_interval),
         )
+        # DataUpdateCoordinator stores config_entry internally; type annotation helps Pylance
+        self.config_entry: ConfigEntry[dict] = entry  # type: ignore[assignment]
         self.api = api
-        self._configuration_coordinator = configuration_coordinator or self
+        self._auth_error_since: float | None = (
+            time.monotonic()
+        )  # Initialize on error detection
+        self._configuration_coordinator = configuration_coordinator
 
     @property
     def device_info(self) -> DeviceInfo:
         """Return device metadata shared by all integration entities."""
-        configuration_data = self._configuration_coordinator.data
         cfg = (
-            configuration_data.get("configurations", {})
-            if isinstance(configuration_data, dict)
+            self._configuration_coordinator.data.get("configurations", {})
+            if isinstance(self._configuration_coordinator, DataUpdateCoordinator)
             else {}
         )
 
@@ -83,43 +142,16 @@ class _SonnenBaseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             configuration_url=f"http://{self.api.host}",
         )
 
-    def _raise_api_error(self, err: Exception) -> NoReturn:
-        """Convert API exceptions into Home Assistant coordinator errors."""
-        if isinstance(err, SonnenAuthError):
-            now = time.monotonic()
-            if self._auth_error_since is None:
-                self._auth_error_since = now
-            if now - self._auth_error_since < AUTH_ERROR_GRACE_PERIOD:
-                raise UpdateFailed("Temporary authentication failure") from err
-            raise ConfigEntryAuthFailed(str(err)) from err
-        if isinstance(err, SonnenApiError):
-            raise UpdateFailed(str(err)) from err
-        raise err
-
-    async def _async_call_with_retry(
-        self, api_call: Callable[[], Awaitable[Any]]
-    ) -> Any:
-        """Retry an API call up to MAX_API_RETRIES times with exponential backoff."""
-        for attempt in range(MAX_API_RETRIES + 1):
-            try:
-                return await api_call()
-            except Exception:
-                if attempt == MAX_API_RETRIES:
-                    raise
-                await asyncio.sleep(2**attempt)
-
-        raise RuntimeError("API retry loop exited unexpectedly")
-
-
-class SonnenCoordinator(_SonnenBaseCoordinator):
-    """Poll frequently changing battery status data."""
-
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch operational status and calculate derived values."""
         try:
-            status = await self._async_call_with_retry(self.api.get_status)
+            status = await _async_call_with_retry(self.api.get_status)
         except Exception as err:
-            self._raise_api_error(err)
+            # For network errors (ConnectionError etc.), reset auth tracking
+            # For auth/api errors, let _raise_api_error() handle with original timestamp
+            if isinstance(err, ConnectionError):
+                self._auth_error_since = time.monotonic()
+            await _raise_api_error(err, self._auth_error_since)
 
         data: dict[str, Any] = {"status": status}
         data["derived"] = self._derive(data)
@@ -146,26 +178,79 @@ class SonnenCoordinator(_SonnenBaseCoordinator):
         return {"battery_state": state}
 
 
-class SonnenDiagnosticCoordinator(_SonnenBaseCoordinator):
+class SonnenDiagnosticCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Poll inverter, powermeter, and battery diagnostic data."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry[dict],
+        api: SonnenV2Api,
+        scan_interval: int,
+        configuration_coordinator: SonnenConfigurationCoordinator | None = None,
+        expose_powermeter_sensors: bool | None = None,
+    ) -> None:
+        """Initialize the diagnostic coordinator."""
+        super().__init__(
+            hass,
+            LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=timedelta(seconds=scan_interval),
+        )
+        self.api = api
+        # DataUpdateCoordinator stores config_entry internally; type annotation helps Pylance
+        self.config_entry: ConfigEntry[dict] = entry  # type: ignore[assignment]
+        self.api = api
+        self._auth_error_since: float | None = (
+            time.monotonic()
+        )  # Initialize on error detection
+        self._configuration_coordinator = configuration_coordinator
+        # Default to True if not specified and config entry doesn't have it set
+        self._expose_powermeter_sensors = (
+            expose_powermeter_sensors
+            if expose_powermeter_sensors is not None
+            else entry.data.get(CONF_EXPOSE_POWERMETER_SENSORS, True)
+        )
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return device metadata shared by all integration entities."""
+        cfg = (
+            self._configuration_coordinator.data.get("configurations", {})
+            if isinstance(self._configuration_coordinator, DataUpdateCoordinator)
+            else {}
+        )
+
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.config_entry.entry_id)},
+            manufacturer="Sonnen",
+            model="sonnenBatterie",
+            name=DEFAULT_NAME,
+            sw_version=cfg.get("DE_Software"),
+            configuration_url=f"http://{self.api.host}",
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch diagnostic endpoints concurrently."""
         try:
-            if self.config_entry.data.get(CONF_EXPOSE_POWERMETER_SENSORS, True):
+            if self._expose_powermeter_sensors:
                 inverter, battery, powermeter = await asyncio.gather(
-                    self._async_call_with_retry(self.api.get_inverter),
-                    self._async_call_with_retry(self.api.get_battery),
-                    self._async_call_with_retry(self.api.get_powermeter),
+                    _async_call_with_retry(self.api.get_inverter),
+                    _async_call_with_retry(self.api.get_battery),
+                    _async_call_with_retry(self.api.get_powermeter),
                 )
             else:
                 inverter, battery = await asyncio.gather(
-                    self._async_call_with_retry(self.api.get_inverter),
-                    self._async_call_with_retry(self.api.get_battery),
+                    _async_call_with_retry(self.api.get_inverter),
+                    _async_call_with_retry(self.api.get_battery),
                 )
                 powermeter = []
         except Exception as err:
-            self._raise_api_error(err)
+            # For network errors (ConnectionError etc.), reset auth tracking
+            if isinstance(err, ConnectionError):
+                self._auth_error_since = time.monotonic()
+            await _raise_api_error(err, self._auth_error_since)
 
         data = {
             "inverter": inverter or {},
@@ -178,7 +263,11 @@ class SonnenDiagnosticCoordinator(_SonnenBaseCoordinator):
 
     def _derive(self, data: dict[str, Any]) -> dict[str, Any]:
         """Calculate battery state of health."""
-        configuration_data = self._configuration_coordinator.data
+        configuration_data = (
+            self._configuration_coordinator.data
+            if isinstance(self._configuration_coordinator, DataUpdateCoordinator)
+            else {}
+        )
         cfg_derived = (
             configuration_data.get("derived", {})
             if isinstance(configuration_data, dict)
@@ -200,29 +289,56 @@ class SonnenDiagnosticCoordinator(_SonnenBaseCoordinator):
         return {"state_of_health_pct": state_of_health_pct}
 
 
-class SonnenConfigurationCoordinator(_SonnenBaseCoordinator):
+class SonnenConfigurationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Poll slowly changing battery configuration data."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: SonnenConfigEntry,
+        entry: ConfigEntry[dict],
         api: SonnenV2Api,
         scan_interval: int,
     ) -> None:
         """Initialize the configuration coordinator."""
-        super().__init__(hass, entry, api, scan_interval)
+        super().__init__(
+            hass,
+            LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=timedelta(seconds=scan_interval),
+        )
+        # DataUpdateCoordinator stores config_entry internally; type annotation helps Pylance
+        self.config_entry: ConfigEntry[dict] = entry  # type: ignore[assignment]
+        self.api = api
         # The API can't read forced setpoints back, so retain the last values.
         self.setpoints: dict[str, int] = {"charge": 0, "discharge": 0}
+        self._auth_error_since: float | None = (
+            time.monotonic()
+        )  # Initialize on error detection
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return device metadata shared by all integration entities."""
+        cfg = self.data.get("configurations", {}) or {}
+
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.config_entry.entry_id)},
+            manufacturer="Sonnen",
+            model="sonnenBatterie",
+            name=DEFAULT_NAME,
+            sw_version=cfg.get("DE_Software"),
+            configuration_url=f"http://{self.api.host}",
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch configuration data and calculate derived capacity."""
         try:
-            configurations = await self._async_call_with_retry(
-                self.api.get_configurations
-            )
+            configurations = await _async_call_with_retry(self.api.get_configurations)
         except Exception as err:
-            self._raise_api_error(err)
+            # For network errors (ConnectionError etc.), reset auth tracking
+            if isinstance(err, ConnectionError):
+                self._auth_error_since = time.monotonic()
+            await _raise_api_error(err, self._auth_error_since)
 
         data: dict[str, Any] = {"configurations": configurations or {}}
         data["derived"] = self._derive(data)
@@ -238,14 +354,6 @@ class SonnenConfigurationCoordinator(_SonnenBaseCoordinator):
         self.async_update_listeners()
         await self.async_request_refresh()
 
-    @property
-    def inverter_max_power(self) -> int | None:
-        """Return the configured maximum inverter power, if available."""
-        try:
-            return int(self.data["configurations"]["IC_InverterMaxPower_w"])
-        except (KeyError, TypeError, ValueError):
-            return None
-
     @staticmethod
     def _derive(data: dict[str, Any]) -> dict[str, Any]:
         """Calculate total installed battery capacity in watt-hours."""
@@ -259,19 +367,3 @@ class SonnenConfigurationCoordinator(_SonnenBaseCoordinator):
             installed_capacity_wh = None
 
         return {"installed_capacity_wh": installed_capacity_wh}
-
-
-async def _write(call: Awaitable[Any]) -> None:
-    """Await a write call and turn API errors into user-facing HA errors."""
-    try:
-        await call
-    except SonnenAuthError as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="write_denied"
-        ) from err
-    except SonnenApiError as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="write_failed",
-            translation_placeholders={"error": str(err)},
-        ) from err

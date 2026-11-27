@@ -27,10 +27,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import SonnenConfigEntry
-from .const import (
-    CONF_EXPOSE_POWERMETER_SENSORS,
-    OPERATING_MODES,
-)
+from .const import CONF_EXPOSE_POWERMETER_SENSORS, OPERATING_MODES
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
 from .coordinator import SonnenCoordinator
 from .entity import SonnenEntity
 
@@ -46,6 +45,7 @@ class SonnenSensorEntityDescription(SensorEntityDescription):
 
 # --- small helpers ----------------------------------------------------------
 def _round(value: Any, ndigits: int = 2) -> StateType:
+    """Round a numeric value if possible."""
     return round(value, ndigits) if isinstance(value, (int, float)) else None
 
 
@@ -63,7 +63,8 @@ def _neg_abs(value: Any) -> StateType:
     return abs(value) if value < 0 else 0
 
 
-def _to_int(value: Any) -> int | None:
+def _safe_int(value: Any) -> int | None:
+    """Safely convert a value to integer, return None on failure."""
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -243,7 +244,7 @@ STATUS_SENSORS: tuple[SonnenSensorEntityDescription, ...] = (
         icon="mdi:battery-lock",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
-        value_fn=lambda d: _to_int(d["status"].get("BackupBuffer")),
+        value_fn=lambda d: _safe_int(d["status"].get("BackupBuffer")),
     ),
 )
 
@@ -399,7 +400,7 @@ CONFIGURATION_SENSORS: tuple[SonnenSensorEntityDescription, ...] = (
         icon="mdi:battery",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        value_fn=lambda d: _to_int(d["configurations"].get("IC_BatteryModules")),
+        value_fn=lambda d: _safe_int(d["configurations"].get("IC_BatteryModules")),
     ),
     SonnenSensorEntityDescription(
         key="system_inverter_max_power",
@@ -407,7 +408,7 @@ CONFIGURATION_SENSORS: tuple[SonnenSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d: _to_int(d["configurations"].get("IC_InverterMaxPower_w")),
+        value_fn=lambda d: _safe_int(d["configurations"].get("IC_InverterMaxPower_w")),
     ),
     SonnenSensorEntityDescription(
         key="system_software_version",
@@ -471,7 +472,7 @@ def _meter_key(index: int, meter: dict[str, Any]) -> str:
 
 
 def _meter_descriptions(
-    coordinator: SonnenCoordinator,
+    coordinator: DataUpdateCoordinator[dict],
 ) -> list[SonnenSensorEntityDescription]:
     """Build per-meter sensor descriptions.
 
@@ -501,8 +502,8 @@ def _meter_descriptions(
                     suggested_display_precision=2,
                     entity_category=EntityCategory.DIAGNOSTIC,
                     entity_registry_enabled_default=False,
-                    value_fn=lambda d, _id=deviceid, _ch=channel, _f=field: _round(
-                        _pm_value(d, _id, _ch, _f)
+                    value_fn=lambda d, field=field: _round(
+                        _pm_value(d, deviceid, channel, field), ndigits=2
                     ),
                 )
             )
@@ -518,8 +519,8 @@ def _meter_descriptions(
                     suggested_display_precision=3,
                     entity_category=EntityCategory.DIAGNOSTIC,
                     entity_registry_enabled_default=False,
-                    value_fn=lambda d, _id=deviceid, _ch=channel, _f=field: _pm_value(
-                        d, _id, _ch, _f
+                    value_fn=lambda d, field=field: _pm_value(
+                        d, deviceid, channel, field
                     ),
                 )
             )
@@ -557,11 +558,11 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class SonnenSensor(SonnenEntity, SensorEntity):
+class SonnenSensor(SonnenEntity, SensorEntity):  # type: ignore[misc]
     """A sonnenBatterie sensor."""
 
-    entity_description: SonnenSensorEntityDescription
+    entity_description: SonnenSensorEntityDescription  # type: ignore[assignment]
 
     @property
-    def native_value(self) -> StateType:
+    def native_value(self) -> StateType:  # type: ignore[override]
         return self.entity_description.value_fn(self.coordinator.data)
