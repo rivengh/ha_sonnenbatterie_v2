@@ -149,3 +149,61 @@ async def test_write_without_write_access(
     assert err.value.translation_key == "write_denied"
     assert _setpoints(hass) == (0, 0)
     assert not hass.config_entries.flow.async_progress()
+
+
+async def test_setpoint_restored_with_zero_value(
+    hass: HomeAssistant, battery: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Test that setpoint numbers restore zero correctly (not ignored)."""
+    from homeassistant.core import State
+    
+    # Zero is a valid setpoint value (ends forced charging/discharging)
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(CHARGE, "0"),
+                {
+                    "native_value": 0,
+                    "native_min_value": 0,
+                    "native_max_value": 7500,
+                    "native_step": 100,
+                    "native_unit_of_measurement": "W",
+                },
+            ),
+        ],
+    )
+
+    battery.put(api_url("configurations"))
+    await _setup(hass, config_entry)
+
+    # Zero should be restored, not treated as "no value"
+    assert _setpoints(hass) == (0, 0)
+
+
+async def test_setpoint_restored_with_max_value(
+    hass: HomeAssistant, battery: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Test that setpoint numbers restore max value correctly."""
+    from homeassistant.core import State
+    
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(CHARGE, "7000"),
+                {
+                    "native_value": 7000,
+                    "native_min_value": 0,
+                    "native_max_value": 7500,
+                    "native_step": 100,
+                    "native_unit_of_measurement": "W",
+                },
+            ),
+        ],
+    )
+
+    battery.put(api_url("configurations"))
+    await _setup(hass, config_entry)
+
+    assert _setpoints(hass) == (7000, 0)
