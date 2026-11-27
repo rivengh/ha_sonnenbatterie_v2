@@ -142,7 +142,7 @@ Three GitHub Actions workflows run automatically on push/PR:
 ```txt
 custom_components/sonnenbatterie_v2/
 ├── __init__.py          # Setup entry, creates coordinators (follows setup order)
-├── coordinator.py       # Three coordinator classes with shared base _SonnenBaseCoordinator
+├── coordinator.py       # Three independent coordinator classes with shared error handling helpers
 ├── api.py               # API client wrapper with timeout/retry logic
 ├── config_flow.py       # Configuration flow with scan interval options
 ├── const.py             # Constants, default intervals, mode mappings
@@ -162,11 +162,14 @@ tests/
 ├── test_config_flow.py  # Config flow validation
 └── test_control.py      # Write operations
 
-fixtures/
-└── responses.json       # Mock API responses for testing (historical)
+AGENTS.md                # Agent instructions and development guide (update this file for docs)
 ```
 
-Note: `fixtures/responses.json` is no longer used by the current test setup.
+## AGENTS.md Maintenance
+
+- Update the **Repository Structure** section when major refactoring occurs
+- Fix incorrect notes or constants references found in code review
+- Add new features or configuration options to relevant sections
 
 ## Key Constants & Defaults
 
@@ -175,9 +178,7 @@ From `custom_components/sonnenbatterie_v2/const.py`:
 - `DEFAULT_SCAN_INTERVAL`: 30s
 - `DEFAULT_DIAGNOSTIC_SCAN_INTERVAL`: 300s (5m)
 - `DEFAULT_CONFIGURATION_SCAN_INTERVAL`: 3600s (1h)
-- `MIN_SCAN_INTERVAL`: 5s (enforced lower bound)
-- `MAX_API_RETRIES`: 3 (in coordinator retry loop)
-- `AUTH_ERROR_GRACE_PERIOD`: 300s
+- `CONF_EXPOSE_POWERMETER_SENSORS`: Enable/disable power meter sensors
 
 From `custom_components/sonnenbatterie_v2/manifest.json`:
 - Current version: **0.5.1**
