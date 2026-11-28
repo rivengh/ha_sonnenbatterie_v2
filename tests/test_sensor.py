@@ -1,6 +1,5 @@
 """Tests for sensor helpers and dynamic powermeter sensors."""
 
-import pytest
 from custom_components.sonnenbatterie_v2.sensor import (
     _round,
     _pos,
@@ -128,8 +127,11 @@ class TestRemainingWh:
 
     def test_remaining_wh_with_capacity_w(self, monkeypatch):
         """Test _remaining_wh with RemainingCapacity_W."""
-        monkeypatch.setattr("custom_components.sonnenbatterie_v2.sensor._remaining_wh", lambda d: d["status"].get("RemainingCapacity_W"))
-        
+        monkeypatch.setattr(
+            "custom_components.sonnenbatterie_v2.sensor._remaining_wh",
+            lambda d: d["status"].get("RemainingCapacity_W"),
+        )
+
         data = {"status": {"RemainingCapacity_W": 1234, "RemainingCapacity_Wh": None}}
         result = _remaining_wh(data)
         assert result == 1234
@@ -153,20 +155,14 @@ class TestPmValue:
     def test_pm_value_with_matching_meter(self):
         """Test _pm_value returns value when meter matches (lines 455-458)."""
         data = {
-            "powermeter": [
-                {"deviceid": "device_1", "channel": 0, "w_total": 123.45}
-            ]
+            "powermeter": [{"deviceid": "device_1", "channel": 0, "w_total": 123.45}]
         }
         result = _pm_value(data, "device_1", 0, "w_total")
         assert result == 123.45
 
     def test_pm_value_with_no_matching_meter(self):
         """Test _pm_value returns None when no matching meter found."""
-        data = {
-            "powermeter": [
-                {"deviceid": "device_2", "channel": 0, "w_total": 999}
-            ]
-        }
+        data = {"powermeter": [{"deviceid": "device_2", "channel": 0, "w_total": 999}]}
         result = _pm_value(data, "device_1", 0, "w_total")
         assert result is None
 

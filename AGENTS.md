@@ -234,7 +234,9 @@ When testing coordinator behavior directly, ensure proper initialization order:
 # Correct pattern
 configuration_coordinator = SonnenConfigurationCoordinator(...)
 await configuration_coordinator.async_config_entry_first_refresh()
-coordinator = SonnenCoordinator(..., configuration_coordinator=configuration_coordinator)
+coordinator = SonnenCoordinator(
+    ..., configuration_coordinator=configuration_coordinator
+)
 await coordinator.async_config_entry_first_refresh()
 ```
 

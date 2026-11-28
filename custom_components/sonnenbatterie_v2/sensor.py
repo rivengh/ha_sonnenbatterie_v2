@@ -506,8 +506,8 @@ def _meter_descriptions(
                     value_fn=lambda d,
                     deviceid=deviceid,
                     channel=channel,
-                    field=field: _round(
-                        _pm_value(d, deviceid, channel, field), ndigits=2
+                    field=field: (
+                        _round(_pm_value(d, deviceid, channel, field), ndigits=2)
                     ),
                 )
             )
@@ -526,7 +526,7 @@ def _meter_descriptions(
                     value_fn=lambda d,
                     deviceid=deviceid,
                     channel=channel,
-                    field=field: _pm_value(d, deviceid, channel, field),
+                    field=field: (_pm_value(d, deviceid, channel, field)),
                 )
             )
     return descriptions

@@ -156,7 +156,7 @@ async def test_setpoint_restored_with_zero_value(
 ) -> None:
     """Test that setpoint numbers restore zero correctly (not ignored)."""
     from homeassistant.core import State
-    
+
     # Zero is a valid setpoint value (ends forced charging/discharging)
     mock_restore_cache_with_extra_data(
         hass,
@@ -186,7 +186,7 @@ async def test_setpoint_restored_with_max_value(
 ) -> None:
     """Test that setpoint numbers restore max value correctly."""
     from homeassistant.core import State
-    
+
     mock_restore_cache_with_extra_data(
         hass,
         [
