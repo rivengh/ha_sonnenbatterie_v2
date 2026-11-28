@@ -13,7 +13,15 @@ Home Assistant custom integration for sonnenBatterie systems using the `/api/v2`
 
 ## 📦 Installation
 
-### Via HACS
+Newer versions (2026.11+) have a built-in **Marketplace**; older ones use HACS.
+
+### Marketplace (HA 2026.11+)
+
+1. **Settings** > **Marketplace**
+2. **Add from link**: `https://github.com/rivengh/ha_sonnenbatterie_v2`
+3. Type: **Integration**, select and install
+
+### HACS (older HA versions)
 
 Add custom repository: `rivengh/ha_sonnenbatterie_v2` | Category: **Integration** → Download → restart HA.
 
