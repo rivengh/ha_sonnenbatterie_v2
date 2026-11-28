@@ -198,7 +198,7 @@ From `custom_components/sonnenbatterie_v2/const.py`:
 
 From `custom_components/sonnenbatterie_v2/manifest.json`:
 
-- Current version: **0.5.1**
+- Current version: **0.5.2**
 - Owner: `@rivengh`
 - Dependencies: none (pure HA integration)
 
