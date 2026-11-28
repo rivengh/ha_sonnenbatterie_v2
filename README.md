@@ -7,7 +7,7 @@ Home Assistant custom integration for sonnenBatterie systems using the `/api/v2`
 
 ## ✅ Requirements
 
-- Home Assistant **2026.1** or newer
+- Home Assistant **2026.2** or newer
 - sonnenBatterie with local `/api/v2` read access enabled
 - Auth-Token from Dashboard → *Software Integration* (write access for controls)
 
