@@ -3,7 +3,7 @@
 Home Assistant custom integration for sonnenBatterie systems using the `/api/v2` interface.
 
 > [!NOTE]
-> Fork from Leonhard-Schwarz/ha_sonnenbatterie_v2. Adds configurable polling intervals and optional power meter sensors.
+> Fork from [Leonhard-Schwarz/ha_sonnenbatterie_v2](https://github.com/Leonhard-Schwarz/ha_sonnenbatterie_v2). Adds configurable polling intervals and optional power meter sensors.
 
 ## ✅ Requirements
 
@@ -74,9 +74,9 @@ source .venv/bin/activate
 
 ```bash
 pip install -r requirements_test.txt  # pytest, ruff
-pytest tests/ -v                      # Run tests
 ruff check .                          # Lint
 ruff format .                         # Format code
+pytest tests/ -v                      # Run tests
 ```
 
 See [AGENTS.md](./AGENTS.md) for detailed development instructions.
@@ -92,6 +92,7 @@ See [AGENTS.md](./AGENTS.md) for detailed development instructions.
 ![Sensors Dashboard](assets/sensors-dashboard.png#200x) ![Device Info](assets/device-info.png#150x)
 ![Diagnostic](assets/device-diagnostic.png#180x) ![Controls](assets/device-controls.png#180x)
 
----
+## 🙏 Credits
 
-*Forked from Leonhard-Schwarz/ha_sonnenbatterie_v2. Inspired by weltmeyer/ha_sonnenbatterie.*
+- Forked from [Leonhard-Schwarz/ha_sonnenbatterie_v2](https://github.com/Leonhard-Schwarz/ha_sonnenbatterie_v2)
+- Inspired by [weltmeyer/ha_sonnenbatterie](https://github.com/weltmeyer/ha_sonnenbatterie)
