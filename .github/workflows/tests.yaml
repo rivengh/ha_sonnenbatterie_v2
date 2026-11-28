@@ -5,7 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   pytest:
@@ -23,9 +24,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements_test.txt
-      - name: Check with Ruff
-        run: ruff check .
-      - name: Format with Ruff
-        run: ruff format --check .
+      - name: Ruff Linter
+        run: ruff check
+      - name: Ruff Formatter
+        run: ruff format --check
       - name: Run pytest
         run: pytest tests/ -v
